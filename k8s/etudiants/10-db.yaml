@@ -1,0 +1,75 @@
+# Parcours obligatoire uniquement : base PostgreSQL locale au cluster Kind.
+apiVersion: v1
+kind: Service
+metadata:
+  name: taskflow-db
+  namespace: taskflow
+spec:
+  selector:
+    app: taskflow-db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: taskflow-db
+  namespace: taskflow
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: taskflow-db
+  template:
+    metadata:
+      labels:
+        app: taskflow-db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            - name: POSTGRES_USER
+              value: taskflow
+            - name: POSTGRES_DB
+              value: taskflow
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: taskflow-db-credentials
+                  key: password
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U taskflow -d taskflow"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+              subPath: pgdata
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: taskflow-db-data
+        - name: init
+          configMap:
+            name: taskflow-db-init
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: taskflow-db-data
+  namespace: taskflow
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi

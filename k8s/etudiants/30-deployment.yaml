@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: taskflow-api
+  namespace: taskflow
+spec:
+  replicas: 1 # TODO : passer à 2 après analyse
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: taskflow-api
+  template:
+    metadata:
+      labels:
+        app: taskflow-api
+    spec:
+      containers:
+        - name: api
+          image: taskflow-api:1.0.0 # TODO : identifier le dépôt de l’image
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: taskflow-api-config
+          env:
+            - name: DB_PASSWORD_FILE
+              value: /run/secrets/db/password
+          volumeMounts:
+            - name: db-password
+              mountPath: /run/secrets/db
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            initialDelaySeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /version
+              port: http
+            periodSeconds: 10
+            initialDelaySeconds: 10
+          startupProbe:
+            httpGet:
+              path: /version
+              port: http
+            periodSeconds: 5
+            failureThreshold: 12
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: db-password
+          secret:
+            secretName: taskflow-db-credentials
+            items:
+              - key: password
+                path: password

@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: taskflow-api-config
+  namespace: taskflow
+data:
+  DB_HOST: taskflow-db # TODO : retrouver le nom de Service PostgreSQL
+  DB_PORT: "5432"
+  DB_NAME: taskflow
+  DB_USER: taskflow
+  DB_SSL_MODE: disable
+  ALLOW_INSECURE_DB: "yes"
